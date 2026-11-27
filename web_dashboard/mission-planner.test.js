@@ -38,7 +38,16 @@ test('rejects invalid geometry, tiny swaths and unsupported large regions', asyn
   assert.throws(() => createPreview([boundary[0], boundary[2], boundary[1], boundary[3]], settings), /cross|area/i);
   assert.throws(() => createPreview(boundary, { ...settings, overlap: 1 }), /overlap/i);
   assert.throws(() => createPreview(boundary, { ...settings, fov_deg: 0.001 }), /swath/i);
-  assert.throws(() => createPreview([[0, 0], [1, 0], [1, 1], [0, 1]], settings), /2 km/);
+  assert.throws(() => createPreview([[0, 0], [1, 0], [1, 1], [0, 1]], settings), /too large for the Roblox water/);
+});
+
+test('preview boundaries match the Roblox water bounds on both axes', async () => {
+  const { validateBoundary, MAX_PREVIEW_SPAN_M } = await planner;
+  const degreesPerMetre = 180 / (Math.PI * 6371008.8);
+  const rectangle = (width, height) => [[0, 0], [width * degreesPerMetre, 0], [width * degreesPerMetre, height * degreesPerMetre], [0, height * degreesPerMetre]];
+  assert.doesNotThrow(() => validateBoundary(rectangle(MAX_PREVIEW_SPAN_M - 0.1, MAX_PREVIEW_SPAN_M - 0.1)));
+  assert.throws(() => validateBoundary(rectangle(MAX_PREVIEW_SPAN_M + 0.1, 10)), /too large for the Roblox water/);
+  assert.throws(() => validateBoundary(rectangle(10, MAX_PREVIEW_SPAN_M + 0.1)), /too large for the Roblox water/);
 });
 
 test('concave polygon connectors remain inside the polygon', async () => {
@@ -72,5 +81,10 @@ test('mission creation is local only, while tunnel exposes read-only preview', a
   assert.equal((await (await fetch(publicGateway + '/api/mission')).json()).mission.id, saved.id);
   const bad = await fetch(local + '/api/mission', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vertices: [], settings }) });
   assert.equal(bad.status, 400);
+  assert.equal((await (await fetch(local + '/api/mission')).json()).mission.id, saved.id);
+  const oversized = [[0, 0], [0.003, 0], [0.003, 0.001], [0, 0.001]];
+  const rejected = await fetch(local + '/api/mission', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ vertices: oversized, settings }) });
+  assert.equal(rejected.status, 400);
+  assert.match((await rejected.json()).error, /too large for the Roblox water/);
   assert.equal((await (await fetch(local + '/api/mission')).json()).mission.id, saved.id);
 });

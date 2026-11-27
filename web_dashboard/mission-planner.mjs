@@ -1,6 +1,9 @@
 // Local, small-area simulation preview only. This is not Fields2Cover.
 const R = 6371008.8;
 const RAD = Math.PI / 180;
+// Studio uses a 2048-stud water plane, at 10.24 studs per metre, with
+// a four-stud inset on each side. Match its bounds before accepting a route.
+export const MAX_PREVIEW_SPAN_M = (2048 - 8) / (2048 / 200);
 // Inverse of the preview projection; positions are synthetic Roblox offsets.
 export function simulatedPositionOnMap(preview, position) {
   if (!preview || !position || preview.id !== position.mission_id ||
@@ -97,7 +100,8 @@ export function validateBoundary(vertices) {
   const local = vertices.map(([lon, lat]) => [(lon - origin[0]) * RAD * R * cos, (lat - origin[1]) * RAD * R]);
   const xs = local.map(p => p[0]), ys = local.map(p => p[1]);
   const width = Math.max(...xs) - Math.min(...xs), height = Math.max(...ys) - Math.min(...ys);
-  if (width > 2000 || height > 2000) throw new Error('Preview boundaries must fit within 2 km in each direction.');
+  if (width > MAX_PREVIEW_SPAN_M || height > MAX_PREVIEW_SPAN_M)
+    throw new Error('Area is too large for the Roblox water. Choose an area no wider or taller than 199.21 m.');
   let area2 = 0;
   for (let i = 0; i < local.length; i++) {
     const a = local[i], b = local[(i + 1) % local.length];
